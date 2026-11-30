@@ -13,7 +13,7 @@ app:
   partitions:
     netaccess: u1-service
     cpu: u1-compute
-    gpu: gpuwf
+    gpu: u1-h100
   queues:
     netaccess: batch
     cpu: batch

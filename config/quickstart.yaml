@@ -9,6 +9,11 @@ submit_common: &submit_common
 submit_netaccess: &submit_netaccess
   <<: *submit_common
   partition: '{{ app.partitions.netaccess }}'
+submit_gpu: &submit_gpu
+  <<: *submit_common
+  partition: '{{ app.gpu.batchargs.partition }}'
+  queue: '{{ app.gpu.batchargs.queue }}'
+  native: '{{ app.quickstart.gpu.native }}'
 workflow:
   attrs:
     realtime: false
@@ -43,3 +48,48 @@ workflow:
         taskdep_grids_and_meshes:
           attrs:
             task: grids_and_meshes
+    task_training:
+      <<: *submit_gpu
+      jobname: training
+      dependency:
+        and:
+          datadep_zarr_gfs:
+            value: 'run/{{ app.experiment_name }}/data/runscript.zarr-gfs.done'
+          datadep_zarr_hrrr:
+            value: 'run/{{ app.experiment_name }}/data/runscript.zarr-hrrr.done'
+    task_inference:
+      <<: *submit_gpu
+      jobname: inference
+      dependency:
+          datadep_training:
+            value: 'run/{{ app.experiment_name }}/training/runscript.training.done'
+    metatask_vx_global:
+      var:
+        extent: global global
+        metric: grid obs
+      task_vx_#metric#_#extent#:
+        <<: *submit_netaccess
+        jobname: vx-#metric#-#extent#
+        dependency:
+          datadep_inference:
+            value: 'run/{{ app.experiment_name }}/inference/runscript.inference.done'
+    metatask_vx_lam:
+      var:
+        extent: lam lam
+        metric: grid obs 
+      task_vx_#metric#_#extent#:
+        <<: *submit_netaccess
+        jobname: vx-#metric#-#extent#
+        dependency:
+          datadep_inference:
+            value: 'run/{{ app.experiment_name }}/vx/grid2grid/global/runscript.wxvx-grid2grid-global.done'
+    metatask_vis:
+      var:
+        extent: global global lam lam
+        metric: grid obs grid obs 
+      task_vis_#metric#_#extent#:
+        <<: *submit_common
+        jobname: vis-#metric#-#extent#
+        dependency:
+          datadep_inference:
+            value: 'run/{{ app.experiment_name }}/inference/runscript.inference.done'
